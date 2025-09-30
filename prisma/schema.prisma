@@ -1,0 +1,139 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  walletAddress String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  investments Investment[]
+  liquidityProviders LiquidityProvider[]
+  loans Loan[]
+  governanceVotes GovernanceVote[]
+}
+
+model Asset {
+  id          String   @id @default(cuid())
+  name        String
+  symbol      String   @unique
+  description String?
+  price       Float
+  change24h   Float
+  totalSupply Float
+  totalValue  Float
+  apy         Float
+  category    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  investments Investment[]
+  liquidityPools LiquidityPool[]
+  loanCollaterals LoanCollateral[]
+}
+
+model Investment {
+  id          String   @id @default(cuid())
+  userId      String
+  assetId     String
+  amount      Float
+  purchasePrice Float
+  currentValue Float
+  status      String   @default("active") // active, completed, cancelled
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+}
+
+model LiquidityPool {
+  id              String   @id @default(cuid())
+  name            String
+  assetId         String
+  totalLiquidity  Float
+  volume24h       Float
+  apy             Float
+  tvl             Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  asset              Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  liquidityProviders LiquidityProvider[]
+}
+
+model LiquidityProvider {
+  id           String   @id @default(cuid())
+  userId       String
+  poolId       String
+  amount       Float
+  sharePercentage Float
+  rewards      Float
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pool LiquidityPool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+}
+
+model Loan {
+  id          String   @id @default(cuid())
+  userId      String
+  amount      Float
+  interestRate Float
+  collateralValue Float
+  status      String   @default("pending") // pending, active, repaid, defaulted
+  dueDate     DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  collaterals LoanCollateral[]
+}
+
+model LoanCollateral {
+  id      String @id @default(cuid())
+  loanId  String
+  assetId String
+  amount  Float
+  value   Float
+
+  loan  Loan  @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+}
+
+model GovernanceProposal {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  status      String   @default("active") // active, passed, rejected
+  votesFor    Int      @default(0)
+  votesAgainst Int     @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  votes GovernanceVote[]
+}
+
+model GovernanceVote {
+  id          String   @id @default(cuid())
+  userId      String
+  proposalId  String
+  vote        String   // for, against
+  votingPower Int
+  createdAt   DateTime @default(now())
+
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  proposal GovernanceProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+}
